@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "lv": {
+      ".read": "auth != null",
+      "lobby": {
+        "$kind": {
+          ".validate": "$kind === 'pres' || $kind === 'ev'",
+          "$peer": { ".write": "auth != null" }
+        }
+      },
+      "rooms": {
+        "$room": {
+          "$kind": {
+            ".validate": "$kind === 'pres' || $kind === 'ev'",
+            "$peer": {
+              ".write": "auth != null",
+              "$slot": { ".validate": "$kind === 'pres' || (newData.child('d').isString() && newData.child('d').val().length < 40000)" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
