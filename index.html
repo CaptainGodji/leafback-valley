@@ -2899,7 +2899,12 @@ function updHuman(u,dt){
   u.anim+=dt;u.hit=Math.max(0,u.hit-dt);if(u.cheer>0)u.cheer-=dt;
   if(u.mealT>0&&!u.inside&&u.state!=='flee'){u.mealT-=dt;if(u.mealT<=0){u.mealT=0;
     if(S.food>=1){S.food-=1;u.eatT=MEAL_T;u.meal=MEALS[u.id%MEALS.length];u.moving=false;floatText(u,'-1 food','#ef6f86');}else{floatText(u,'hungry…','#ffd0d0');if(R()<0.4)log('A villager went hungry. Gather food or build a Farm!');}}}
-  if(u.eatT>0&&!u.inside){if(u.state==='flee'||nearestThreat(u,4)){u.eatT=0;}else{u.eatT-=dt;u.moving=false;if(u.eatT<=0){u.eatT=0;u.hp=Math.min(u.maxhp,u.hp+6);}return;}}
+  if(u.hurtT>0)u.hurtT-=dt;if(u.healCD>0)u.healCD-=dt;
+  if(!(u.eatT>0)&&!u.inside&&!u.dying&&u.hp<u.maxhp-1&&!(u.hurtT>0)&&!(u.healCD>0)&&u.state!=='flee'&&!(u.atk>0.05)&&!nearestThreat(u,10)){
+    u.healCD=6;if(S.food>=1){S.food-=1;u.eatT=MEAL_T;u.healMeal=true;u.meal=MEALS[(u.id+((u.anim*3)|0))%MEALS.length];u.moving=false;floatText(u,'-1 food · healing','#ef6f86');}else u.healCD=15;}
+  if(u.eatT>0&&!u.inside){if(u.state==='flee'||nearestThreat(u,4)){u.eatT=0;u.healMeal=false;}else{u.eatT-=dt;u.moving=false;
+    if(u.healMeal)u.hp=Math.min(u.maxhp,u.hp+dt*u.maxhp*0.35/MEAL_T);
+    if(u.eatT<=0){u.eatT=0;u.hp=Math.min(u.maxhp,u.hp+6);if(u.healMeal){u.healMeal=false;floatText(u,'+HP','#7dff9a');}}return;}}
   if(u.inside){
     u.hp=Math.min(u.maxhp,u.hp+dt*2);
     if(!blds.includes(u.inside)){leaveBuilding(u);return;}
@@ -3194,7 +3199,7 @@ function pickTarget(m){
 }
 function hurt(t,dmg,src){
   if(t.dead||t.dying)return;
-  t.hp-=dmg;t.hit=0.2;const p=posOf(t);if(src&&src.f!=null&&t.kind==='human'&&enemyF(src.f,t.f))alertF(t.f,src.f);
+  t.hp-=dmg;t.hit=0.2;t.hurtT=4;const p=posOf(t);if(src&&src.f!=null&&t.kind==='human'&&enemyF(src.f,t.f))alertF(t.f,src.f);
   if(t.kind==='monster'){t.aggro=src;burst(p,4,'#b38cff','spark',50);
     if(t.hp<=0&&!t.dying){t.dying=0.6;S.kills++;burst(p,16,'#8a5cc9','spark',70);if(src&&src.kind==='dino'){changeRel(src,1);if(R()<.35)log(src.name+' chased off a monster!');}else if(src&&src.soldier&&R()<.3)log(WEAP[src.weapon].name+' '+src.name+' took down a '+MON[t.type].name+'!');else if(src&&src.type==='tower'&&R()<.25)log('A '+TOWERW[S.era].name+' shot down a '+MON[t.type].name+'.');}}
   else if(t.kind==='animal'){burst(p,4,'#c0392b','dot',40);t.spook=5;if(ANI[t.type].fight&&src&&src.kind==='human')t.aggro=src;
@@ -4317,7 +4322,7 @@ const selEl=$('#sel');
 selEl.addEventListener('pointerdown',e=>{const bt=e.target.closest('button[data-act]');if(bt&&!bt.disabled){e.preventDefault();wsAction(bt.dataset.act);}});
 selEl.addEventListener('click',e=>{if(e.detail!==0)return;const bt=e.target.closest('button[data-act]');if(bt&&!bt.disabled)wsAction(bt.dataset.act);});
 const STATE={repair:'Repairing',hunt:'Hunting',idle:'Idle',walk:'Walking',flee:'Running to shelter',gather:'Working',build:'Building',petting:'Petting',hold:'Waiting',inside:'Indoors',guard:'On guard',fight:'Fighting a monster',train:'Training at the Workshop'};
-function hstate(u){if(u.eatT>0)return'Eating breakfast';if(u.mealT>0&&!u.inside)return(STATE[u.state]||u.state)+' · breakfast soon';if(u.state==='hunt'&&u.job&&u.job.a)return'Hunting a '+ANI[u.job.a.type].name.toLowerCase();if(u.state==='gather'&&u.job&&u.job.r)return{tree:'Chopping wood',rock:'Mining stone',bush:'Picking berries',carcass:'Butchering meat',fish:'Fishing',fruit:'Picking fruit',mushroom:'Picking mushrooms'}[u.job.r.type];if(u.state==='walk'&&u.after==='deposit')return'Carrying '+(u.carry?u.carry.type:'')+' home';if(u.state==='walk'&&u.after==='enter')return'Heading home';if(u.state==='walk'&&u.job&&u.job.type==='train')return'Going to the Workshop';if(u.soldier&&u.state==='walk')return'Moving to guard post';if(u.state==='walk'&&u.job&&u.job.type==='pet')return'Going to pet '+u.job.d.name;if(u.state==='petting'&&u.job)return'Petting '+u.job.d.name;return STATE[u.state]||u.state;}
+function hstate(u){if(u.eatT>0)return u.healMeal?'Eating to heal':'Eating breakfast';if(u.mealT>0&&!u.inside)return(STATE[u.state]||u.state)+' · breakfast soon';if(u.state==='hunt'&&u.job&&u.job.a)return'Hunting a '+ANI[u.job.a.type].name.toLowerCase();if(u.state==='gather'&&u.job&&u.job.r)return{tree:'Chopping wood',rock:'Mining stone',bush:'Picking berries',carcass:'Butchering meat',fish:'Fishing',fruit:'Picking fruit',mushroom:'Picking mushrooms'}[u.job.r.type];if(u.state==='walk'&&u.after==='deposit')return'Carrying '+(u.carry?u.carry.type:'')+' home';if(u.state==='walk'&&u.after==='enter')return'Heading home';if(u.state==='walk'&&u.job&&u.job.type==='train')return'Going to the Workshop';if(u.soldier&&u.state==='walk')return'Moving to guard post';if(u.state==='walk'&&u.job&&u.job.type==='pet')return'Going to pet '+u.job.d.name;if(u.state==='petting'&&u.job)return'Petting '+u.job.d.name;return STATE[u.state]||u.state;}
 function bars(label,v,col){return `<div class="row"><label>${label}</label><div class="bar"><i style="width:${Math.round(clamp(v,0,1)*100)}%;background:${col}"></i></div></div>`;}
 let lastSel='';
 function workshopPanel(b){
