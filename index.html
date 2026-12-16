@@ -1726,9 +1726,9 @@ function collect(dt){for(const k in TPL)TPL[k].inst.length=0;PARTS.length=0;PTA.
       case'tree':{if(r.amt<=0&&r.fall&&r.fall.t<3){const f=r.fall,tt=f.t;let th;if(tt<1.2)th=Math.pow(tt/1.2,2.2)*1.5;else th=1.5-Math.abs(Math.sin((tt-1.2)*10))*0.1*Math.max(0,1-(tt-1.2)*2);
           const sink=tt>1.9?(tt-1.9)*0.35:0,al=tt>2.2?Math.max(0.02,1-(tt-2.2)/0.8):1,s0=0.85+r.v*0.3;
           P(partTpl('tree:'+r.sp+':'+((r.v*3)|0)),_ms.reset().t(x,gy-sink,z).ry(f.dir).rx(th).ry(rot-f.dir).sc(s0).m,[1,1,1],{alpha:al<1?al:undefined});}
-        if(r.amt<=0){I('stump',x,gy,z,rot,1);const g=1-r.regrow/70;if(g>0.25)I('tree:'+r.sp+':'+((r.v*3)|0),x,gy,z,rot,g*0.35,1,1);break;}const s=(0.85+r.v*0.3)*(0.8+0.2*r.amt/r.max);I('tree:'+r.sp+':'+((r.v*3)|0),x+sh,gy,z,rot,s,0.85+0.15*r.leaves/100,1);break;}
+        if(r.amt<=0){I('stump',x,gy,z,rot,1);const g=1-r.regrow/70;if(g>0.25)I('tree:'+r.sp+':'+((r.v*3)|0),x,gy,z,rot,g*0.35,1,1);break;}const s=(0.85+r.v*0.3)*(0.8+0.2*r.amt/r.max);if(drawTreeHit(r,x,gy,z,rot,'tree:'+r.sp+':'+((r.v*3)|0),s))break;I('tree:'+r.sp+':'+((r.v*3)|0),x+sh,gy,z,rot,s,0.85+0.15*r.leaves/100,1);break;}
       case'fruit':{I('tree:fruit:'+((r.v*3)|0),x+sh,gy,z,rot,1,1,1);const F=hex3(FRUITS[r.fr].c);for(let k=0;k<r.amt;k++){const a=rot+k*1.25,rr=0.3+(k%2)*0.05;I('fruitball',x+Math.cos(a)*rr+sh,gy+0.85+(k%3)*0.13,z+Math.sin(a)*rr,0,0.055,1,0,F);}break;}
-      case'rock':{if(r.amt>0)I('rock:'+((r.v*4)|0),x+sh,gy,z,rot,0.55+0.45*r.amt/r.max,1,0);break;}
+      case'rock':{if(r.amt>0&&!drawRockHit(r,x,gy,z,rot,0.55+0.45*r.amt/r.max))I('rock:'+((r.v*4)|0),x+sh,gy,z,rot,0.55+0.45*r.amt/r.max,1,0);break;}
       case'bush':{I('bush:'+((r.v*2)|0),x,gy,z,rot,1,1,1);for(let k=0;k<r.amt;k++){const a=rot+k*1.6;I('berry',x+Math.cos(a)*0.2,gy+0.22+(k%2)*0.1,z+Math.sin(a)*0.2,0,0.04,1,0);}break;}
       case'tuft':I('tuft',x,gy,z,rot,0.5+0.5*r.amt/r.max,1,1);break;
       case'fern':I('fern',x,gy,z,rot,0.5+0.5*r.amt/r.max,1,1);break;
@@ -1759,8 +1759,9 @@ function collect(dt){for(const k in TPL)TPL[k].inst.length=0;PARTS.length=0;PTA.
   // creatures
   let pi=0;PUSH.fill(0);const pushers=[];
   for(const u of units){if(u.inside)continue;if(!near(u.x,u.y,2))continue;
-    if(vfxUnit(u,dt))continue;
+    if(vfxUnit(u,dt))continue;const i0=PARTS.length;
     if(u.kind==='human')drawHuman3(u,dt);else if(u.kind==='dino')drawDino3(u,dt);else if(u.kind==='animal')drawAnimal3(u,dt);else drawMon3(u,dt);
+    if(u.hit>0&&!u.dying)hitReact(u,i0);
     pushers.push([Math.hypot(u.x-cx,u.y-cz),u]);}
   pushers.sort((a,b)=>a[0]-b[0]);for(const[,u]of pushers){if(pi>=16)break;const r=u.kind==='dino'?0.55*u.size:u.kind==='monster'?0.55:u.kind==='animal'?0.25:0.3;PUSH.set([u.x,0,u.y,r],pi*4);pi++;}
   // fallen villagers topple over and fade away
@@ -1839,7 +1840,7 @@ function overlay(){const c=uctx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,ui.w
   c.globalAlpha=1;
   if(drag&&drag.moved){const x=Math.min(drag.sx,mouse.x),y=Math.min(drag.sy,mouse.y),w=Math.abs(mouse.x-drag.sx),h=Math.abs(mouse.y-drag.sy);c.fillStyle='rgba(242,193,78,.12)';c.fillRect(x,y,w,h);c.strokeStyle='#f2c14e';c.lineWidth=1.2;c.strokeRect(x+.5,y+.5,w,h);}
 }
-function render(dt){updVfx(dt);
+function render(dt){updVfx(dt);updVfx2(dt);
   // build ghost
   ghostQ=null;if(mouse.in&&buildMode){const t=tileAt(mouse.x,mouse.y),Tt=BT[buildMode];const ok=canPlace(buildMode,t.x,t.y)&&canAfford(buildMode);const b={x:t.x,y:t.y,w:Tt.w,h:Tt.h};const by=bldBase(b);
     ghostQ={key:'bld:'+buildMode+':'+S.era,m:new MS().t(t.x,by,t.y).m,fm:new MS().t(t.x+Tt.w/2,by+0.02,t.y+Tt.h/2).s3(Tt.w,0.04,Tt.h).m,tint:ok?[0.6,1.2,0.6]:[1.3,0.5,0.5]};}
@@ -2662,6 +2663,7 @@ function applyFx2(d){if(Array.isArray(d.p))for(const p of d.p){if(!Array.isArray
   if(Array.isArray(d.t))for(const t of d.t){if(Array.isArray(t)&&floats.length<80)floats.push({x:t[0]/10,y:t[1]/10,h:t[2]/100,text:String(t[3]).slice(0,32),color:/^#[0-9a-f]{3,8}$/i.test(t[4])?t[4]:'#fff',life:1.6});}}
 function clientTick(dt){time+=dt;if(!WORLD.paused){WORLD.t+=dt*WORLD.speed/DAY;if(WORLD.t>=1)WORLD.t-=1;}
   for(const u of units){if(u.tx!=null){const dx=u.tx-u.x,dy=u.ty-u.y,d=Math.hypot(dx,dy);if(d>1e-4){const st=Math.min(d,Math.max(d*dt*5.5,dt*(u.moving?1.6:0)));u.x+=dx/d*st;u.y+=dy/d*st;}}
+    if(u.kind==='human'&&u.state==='gather'&&u.job&&u.job.r&&!u.moving){u.work=(u.work||0)+dt;if(u.work>=(u.job.r.type==='fish'?1.8:1.1))u.work=0;}
     u.anim+=dt;u.hit=Math.max(0,(u.hit||0)-dt);if(u.atk)u.atk=Math.max(0,u.atk-dt);if(u.lunge)u.lunge=Math.max(0,u.lunge-dt);if(u.cheer>0)u.cheer-=dt;}
   for(const b of blds)if(b.atk)b.atk=Math.max(0,b.atk-dt);
   // things the host stopped sending are gone
@@ -2794,7 +2796,7 @@ function chip(x,h,z,dir,color,size,tplKey,spread){const a=dir+fr(-1,1)*(spread||
   addGib({parts:[{t:partTpl(tplKey||'p_box'),m:new MS().s3(size*fr(0.7,1.3),size*fr(0.5,1),size*fr(0.5,1.2)).m,tint:hex3(color),spec:0.2}],p:[x,h,z],v:[Math.sin(a)*sp,fr(1.5,3.4),Math.cos(a)*sp],life:fr(1.1,1.8),max:1.8,small:true});}
 // villagers chopping / mining: detect each new hit from the resource's shake kick (works for host and joined players)
 function vfxRes(r,x,z){const s=r.shake||0,ps=r._ps||0;r._ps=s;if(s<ps+0.12)return;
-  const worked=units.some(u=>u.kind==='human'&&u.job&&u.job.r===r&&!u.moving);const gy=groundH(x,z);
+  const worked=units.some(u=>u.kind==='human'&&u.job&&u.job.r===r&&!u.moving);if(worked)return;const gy=groundH(x,z);
   let dir=Math.random()*6.28;const w=units.find(u=>u.kind==='human'&&u.job&&u.job.r===r);if(w)dir=Math.atan2(w.x-x,w.y-z);
   if(r.type==='tree'&&r.amt>=0){if(!worked){for(let q=0;q<3;q++)fxPart(x+fr(-.4,.4),gy+fr(1.2,1.8),z+fr(-.4,.4),fr(-.3,.3),fr(-.2,.2),fr(-.3,.3),1.4,pick2(LEAFC[r.sp]||LEAFC.oak),'leaf');return;}
     const hx=x+Math.sin(dir)*0.18,hz=z+Math.cos(dir)*0.18,hh=gy+0.55;flash(hx,hh,hz,'#fff1c4',0.32,0.1);
@@ -2814,10 +2816,11 @@ function rockBreakFx(r){const x=r.x+.5,z=r.y+.5,gy=groundH(x,z);if(!inView(x,gy,
 function fallFx(r){const f=r.fall,s=0.85+r.v*0.3,px=r.x+.5+Math.sin(f.dir)*1.5*s,pz=r.y+.5+Math.cos(f.dir)*1.5*s,gh=groundH(px,pz);
   for(let q=0;q<8;q++)chip(px+fr(-.5,.5),gh+0.15,pz+fr(-.5,.5),Math.random()*6.28,pick2(['#8a5a32','#c08a55','#5f3d22']),0.06,'p_box',3.2);shakeAt(px,pz,0.12);}
 // hits on creatures: splatter, flash, damage-coloured drops, ground splats
-function hitFx(u){const M=u.kind==='monster'?ICHOR[u.type]:null,cols=M?M.c:(BLOOD[u.kind]||BLOOD.human);const gy=u._swim?WATER_Y:groundH(u.x,u.y);
+function hitFx(u){const M=u.kind==='monster'?ICHOR[u.type]:null,cols=M?M.c:(BLOOD[u.kind]||BLOOD.human);const gy=u._swim?WATER_Y:groundH(u.x,u.y);const hd=u._hfDir==null?Math.random()*6.28:u._hfDir,rad=u.kind==='monster'?0.18+MONH[u.type]*0.25:u.kind==='dino'?0.4*u.size:u.kind==='animal'?0.15:0.12;const ux=u.x+Math.sin(hd)*rad,uz=u.y+Math.cos(hd)*rad;
   const h=gy+(u.kind==='monster'?MONH[u.type]:u.kind==='dino'?0.75*u.size:u.kind==='animal'?ANIH[u.type]:0.42);const n=u.kind==='monster'?9:5;
-  flash(u.x,h,u.y,M&&M.glow?'#c8fbff':'#fff4e8',0.2,0.07);
-  for(let q=0;q<n;q++){const a=Math.random()*6.28,sp=fr(.8,2.4);fxPart(u.x,h,u.y,Math.sin(a)*sp,fr(.6,2.4),Math.cos(a)*sp,fr(.4,.8),pick2(cols),M&&M.glow?'glow':'blood');}
+  flash(ux,h,uz,M&&M.glow?'#c8fbff':'#fff4e8',0.2,0.07);
+  for(let q=0;q<n;q++){const a=hd+fr(-1.1,1.1),sp=fr(.8,2.4);fxPart(ux,h,uz,Math.sin(a)*sp,fr(.6,2.4),Math.cos(a)*sp,fr(.4,.8),pick2(cols),M&&M.glow?'glow':'blood');}
+  for(let q=0;q<Math.ceil(n/2);q++){const a=hd+Math.PI+fr(-0.6,0.6),sp=fr(1.5,3);fxPart(u.x-Math.sin(hd)*rad,h,u.y-Math.cos(hd)*rad,Math.sin(a)*sp,fr(.3,1.4),Math.cos(a)*sp,fr(.35,.6),pick2(cols),M&&M.glow?'glow':'blood');}
   if(u.kind==='monster'&&Math.random()<0.7)decal(u.x+fr(-.3,.3),u.y+fr(-.3,.3),fr(0.12,0.28),M.d,9);}
 function impactFx(p){const t=p.t,h=(t.bld?groundH(t.x,t.y)+0.6:groundH(t.x,t.y)+0.4);if(!inView(t.x,h,t.y,150))return;
   if(p.type==='arrow'||p.type==='spear'){for(let q=0;q<3;q++)fxPart(t.x,h,t.y,fr(-1,1),fr(.4,1.2),fr(-1,1),.35,'#e8d3a8','chip');}
@@ -2847,7 +2850,8 @@ function spawnGibs(u){const i0=PARTS.length,dy=u.dying,lu=u.lunge;u.dying=0;u.lu
 // per-unit hooks from the render loop; returns true when the unit should not be drawn normally
 function vfxUnit(u,dt){
   if(u.kind==='monster'&&u.dying>0&&u.hp<=0){if(!u._gib){u._gib=1;spawnGibs(u);}return true;}
-  if(u.hit>0.12){if(!u._hfx){u._hfx=1;hitFx(u);}}else if(u.hit<=0.02)u._hfx=0;
+  if(u.kind==='human'&&u.state==='gather'&&u.job&&u.job.r&&(u.job.r.type==='tree'||u.job.r.type==='rock')){const w=u.work||0;if(w<(u._pw||0)-0.3&&!u.moving)swingContact(u,u.job.r);u._pw=w;}else u._pw=0;
+  if(u.hit>0.12){if(!u._hfx){u._hfx=1;u._hfDir=attackerDir(u);hitFx(u);}}else if(u.hit<=0.02)u._hfx=0;
   const a=u.kind==='monster'?(u.lunge||0):(u.atk||0);
   if(a>0.2){if(!u._afx){u._afx=1;const gy=groundH(u.x,u.y);
       if(u.kind==='human'&&u.soldier&&WEAP[u.weapon]&&WEAP[u.weapon].melee)addSlash(u,u.weapon==='sword'?'#dff3ff':'#ffe9b8',0.55,gy+0.42,u.weapon==='sword'?2.2:1.2);
@@ -2871,6 +2875,60 @@ function drawVfx(){
     P('p_disc',_ms.reset().t(d.x,d.y+0.012,d.z).ry(d.rot).s3(d.r,1,d.r*d.el).m,d.col,{alpha:Math.max(0.03,a),cast:false,spec:0.35});}
   for(const s of slashes){const k=s.t/s.max,n=10;for(let i=0;i<=n;i++){const f=i/n;if(f>Math.min(1,k*2.2))break;const ang=s.hd-s.w/2+s.w*f,al=(1-k)*(0.25+0.75*f);
       pt(PTB,s.x+Math.sin(ang)*s.r,s.h+(f-0.5)*0.18,s.z+Math.cos(ang)*s.r,s.col,al,0.11);pt(PTB,s.x+Math.sin(ang)*s.r*0.85,s.h+(f-0.5)*0.15,s.z+Math.cos(ang)*s.r*0.85,s.col,al*0.5,0.07);}}}
+// ---- hits on the actual models: tree trunk wounds, rock cracks, recoil and flinch
+const TRUNKR={palm:0.072,banana:0.1,pine:0.088,birch:0.058,oak:0.108,maple:0.108,cherry:0.108,fruit:0.1};
+const hsh01=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;};
+// a villager's swing just landed on its resource (host and joined players, synced to the animation)
+function swingContact(u,r){const x=r.x+.5,z=r.y+.5,gy=groundH(x,z);if(!inView(x,gy+0.4,z,160))return;
+  const th=Math.atan2(u.x-x,u.y-z);if(r.chopDir==null)r.chopDir=th;else{let d=th-r.chopDir;while(d>Math.PI)d-=6.283;while(d<-Math.PI)d+=6.283;r.chopDir+=d*0.25;}
+  r._hitT=0.5;r._hitDir=r.chopDir;r._ps=r.shake||0;const cd=r.chopDir;
+  if(r.type==='tree'){const s=(0.85+r.v*0.3)*(0.8+0.2*Math.max(0,r.amt)/r.max),R=(TRUNKR[r.sp]||0.1)*s,hc=0.32*s,dmg=1-Math.max(0,r.amt-1)/r.max;
+    const cx=x+Math.sin(cd)*R*0.9,cz=z+Math.cos(cd)*R*0.9,ch=gy+hc;flash(cx,ch,cz,'#fff1c4',0.28,0.09);
+    for(let q=0;q<6;q++)chip(cx,ch,cz,cd,pick2(['#e9c99a','#d9ae76','#c08a55']),0.045,'p_box',0.9);
+    for(let q=0;q<2+((dmg*3)|0);q++){const a=cd+fr(-0.8,0.8),sp=fr(1,2.2);addGib({parts:[{t:partTpl('p_box'),m:new MS().s3(fr(0.06,0.11),0.012,fr(0.025,0.04)).m,tint:hex3(pick2(['#4a3020','#5f3d22','#3b2616'])),spec:0.1}],p:[cx,ch,cz],v:[Math.sin(a)*sp,fr(1,2.4),Math.cos(a)*sp],life:fr(1.4,2),max:2,small:true,ax:fr(-14,14),ay:fr(-14,14)});}
+    for(let q=0;q<4;q++)fxPart(cx,ch,cz,Math.sin(cd)*fr(.2,.7)+fr(-.25,.25),fr(.1,.7),Math.cos(cd)*fr(.2,.7)+fr(-.25,.25),fr(.6,1),'#e3cfa6','smoke');
+    for(let q=0;q<4;q++)fxPart(x+fr(-.5,.5),gy+fr(1.3,2)*s,z+fr(-.5,.5),fr(-.4,.4),fr(-.3,0),fr(-.4,.4),fr(1.4,2.2),pick2(LEAFC[r.sp]||LEAFC.oak),'leaf');
+    shakeAt(x,z,0.02);}
+  else if(r.type==='rock'){const sc=0.55+0.45*Math.max(0,r.amt)/r.max,cx=x+Math.sin(cd)*0.3*sc,cz=z+Math.cos(cd)*0.3*sc,ch=gy+0.22*sc;flash(cx,ch,cz,'#fff8e0',0.34,0.08);
+    for(let q=0;q<14;q++){const a=cd+fr(-1.3,1.3),sp=fr(2,4.5);fxPart(cx,ch,cz,Math.sin(a)*sp,fr(1,3.5),Math.cos(a)*sp,fr(.25,.5),pick2(['#fff3b0','#ffd36b','#ffffff']),'spark');}
+    for(let q=0;q<4;q++)chip(cx,ch,cz,cd,pick2(['#9aa0a6','#b7bcc1','#7d8389']),0.06,'p_box',1.2);
+    for(let q=0;q<3;q++)fxPart(cx,ch,cz,fr(-.4,.4),fr(.1,.6),fr(-.4,.4),fr(.7,1.1),'#c9cdd1','smoke');shakeAt(x,z,0.025);}}
+// tree drawn with its wound and a recoil wobble; returns true when it drew the tree itself
+function drawTreeHit(r,x,gy,z,rot,key,s){const dmg=r.amt>0&&r.amt<r.max?1-r.amt/r.max:0,ht=r._hitT>0;if(!dmg&&!ht)return false;
+  const cd=r.chopDir==null?0:r.chopDir;let tilt=0;if(ht){const k=1-r._hitT/0.5;tilt=-Math.sin(k*Math.PI*3)*(1-k)*0.07;}
+  const W=new MS().t(x,gy,z).ry(cd).rx(tilt).ry(-cd);
+  P(partTpl(key),new MS()._m(W.m).ry(rot).sc(s).m,[1,1,1]);
+  if(dmg>0){const R=(TRUNKR[r.sp]||0.1)*s,hc=0.32*s,dep=R*(0.25+0.75*dmg),w=R*1.7,hN=(0.05+0.07*dmg)*s;
+    const B=()=>new MS()._m(W.m).ry(cd);
+    // exposed pale wood: a V-shaped bite into the trunk
+    P('p_box',B().t(0,hc+hN*0.28,R-dep*0.45).rx(0.55).s3(w,0.012,dep*1.1).m,[0.93,0.8,0.6],{spec:0.15});
+    P('p_box',B().t(0,hc-hN*0.28,R-dep*0.45).rx(-0.55).s3(w,0.012,dep*1.1).m,[0.86,0.7,0.48],{spec:0.15});
+    P('p_box',B().t(0,hc,R-dep*0.92).s3(w*0.7,hN*0.55,0.01).m,[0.74,0.56,0.34]);
+    // torn bark skin peeling away from the cut, more strips with every hit
+    const n=Math.min(7,1+Math.round(dmg*6));for(let i=0;i<n;i++){const up=i%2?1:-1,j=hsh01(r.id,i),side=(j-0.5)*w*0.8,peel=0.35+0.9*dmg*hsh01(r.id,i+9);
+      P('p_box',B().t(side,hc+up*(hN*0.55+0.004),R*0.98).rx(up*-peel).t(0,up*0.025*s,0.006).s3(w*(0.18+0.18*j),0.05*s*(0.6+dmg),0.008).m,[0.3,0.2,0.13],{spec:0.05});}
+    // sawdust on the ground below the cut
+    P('p_disc',_ms.reset().t(x+Math.sin(cd)*R*1.6,gy+0.014,z+Math.cos(cd)*R*1.6).ry(r.v*6).s3(0.07+0.1*dmg,1,0.05+0.08*dmg).m,[0.82,0.68,0.46],{cast:false,alpha:0.6});}
+  return true;}
+// rock drawn with cracks / fresh facets and a small jolt; returns true when it drew the rock itself
+function drawRockHit(r,x,gy,z,rot,sc){const dmg=r.amt>0&&r.amt<r.max?1-r.amt/r.max:0,ht=r._hitT>0;if(!dmg&&!ht)return false;
+  const cd=r.chopDir==null?0:r.chopDir,key='rock:'+((r.v*4)|0);let ox=0,oz=0,sq=0;if(ht){const k=1-r._hitT/0.5,e=Math.sin(k*Math.PI*4)*(1-k);ox=-Math.sin(cd)*e*0.03;oz=-Math.cos(cd)*e*0.03;sq=e*0.05;}
+  P(partTpl(key),_ms.reset().t(x+ox,gy,z+oz).ry(rot).s3(sc*(1+sq),sc*(1-sq),sc*(1+sq)).m,[1,1,1]);
+  if(dmg>0){const n=Math.min(9,1+Math.round(dmg*8)),top=0.36*sc;
+    for(let i=0;i<n;i++){const j=hsh01(r.id,i),a=cd+(j-0.5)*1.9,rho=(0.06+0.17*hsh01(r.id,i+5))*sc,yy=0.08*sc+0.3*sc*Math.sqrt(Math.max(0.05,1-(rho/top)**2))*1.05+0.01;
+      const px=x+ox+Math.sin(a)*rho,pz=z+oz+Math.cos(a)*rho,len=(0.07+0.08*hsh01(r.id,i+3))*sc;
+      P('p_box',_ms.reset().t(px,gy+yy,pz).ry(a+(j-0.5)*1.2).rx(-0.5*rho/top).s3(0.02,0.03,len).m,[0.1,0.1,0.11]);
+      if(i%3===0)P('p_sph',_ms.reset().t(px,gy+yy-0.01,pz).ry(a).s3(0.07*sc,0.03*sc,0.06*sc).m,[0.9,0.9,0.86],{spec:0.4});}}
+  return true;}
+// creatures react on their own model: lean away from the blow, get pushed back and flash
+function hitReact(u,i0){const k=clamp(u.hit/0.2,0,1);if(k<=0)return;const dir=u._hfDir==null?(u.hd||0):u._hfDir,gy=u._swim?WATER_Y-0.3:groundH(u.x,u.y);
+  const big=u.kind==='monster'?(u.type==='brute'||u.type==='nightmaw'?0.5:0.8):u.kind==='dino'?0.5:1,a=Math.sin((1-k)*Math.PI)*0.32*big,push=Math.sin((1-k)*Math.PI)*0.07*big;
+  const M=new MS().t(u.x-Math.sin(dir)*push,gy,u.y-Math.cos(dir)*push).ry(dir).rx(-a).ry(-dir).t(-u.x,-gy,-u.y).m;const fl=k>0.6?(k-0.6)/0.4*0.55:0;
+  for(let i=i0;i<PARTS.length;i++){const p=PARTS[i];p.m=M4.mul(M,p.m);if(fl>0){const e=p.emit||[0,0,0];p.emit=[e[0]+fl*0.9,e[1]+fl*0.85,e[2]+fl*0.8];}}}
+function attackerDir(u){let best=null,bd=1e9;const foe=o=>u.kind==='monster'?(o.kind==='human'||o.kind==='dino'):(o.kind==='monster'||(o.kind==='human'&&u.kind==='human'&&o.f!==u.f&&o.soldier)||(u.kind==='animal'&&o.kind==='human'));
+  for(const o of units){if(o===u||o.inside||!foe(o))continue;const d=Math.hypot(o.x-u.x,o.y-u.y);if(d<bd&&d<12){bd=d;best=o;}}
+  return best?Math.atan2(best.x-u.x,best.y-u.y):(u.hd||0);}
+function updVfx2(dt){for(const r of res)if(r._hitT>0)r._hitT-=dt;}
 
 updWind(0);applyFx();
 $('#bFx').onclick=()=>{fxOn=!fxOn;try{localStorage.setItem('lv_fx',fxOn?'1':'0');}catch(e){}applyFx();};
